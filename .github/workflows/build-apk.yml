@@ -68,8 +68,7 @@ jobs:
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if ! grep -q "android.permission.CAMERA" "$MANIFEST"; then
-            sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>
-    <uses-permission android:name="android.permission.CAMERA" \/>/' "$MANIFEST"
+            sed -i '/android.permission.INTERNET/a \    <uses-permission android:name="android.permission.CAMERA" />' "$MANIFEST"
           fi
 
       - name: Set App Icon from images (1).png
