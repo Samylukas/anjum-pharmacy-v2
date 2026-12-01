@@ -1,0 +1,122 @@
+name: Build Android APK & Deploy GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # 1️⃣ وظيفة بناء تطبيق الأندرويد APK
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+
+      - name: Prepare Web Directory
+        run: |
+          mkdir -p www
+          cp index.html www/
+          cp -r *.js www/ 2>/dev/null || true
+          cp -r *.css www/ 2>/dev/null || true
+          cp -r *.png www/ 2>/dev/null || true
+
+      - name: Install Dependencies & Capacitor (Stable v7)
+        run: |
+          npm init -y
+          npm install @capacitor/core@7.1.0 @capacitor/cli@7.1.0 @capacitor/android@7.1.0 @capacitor/filesystem@7.1.0 @capacitor/share@7.1.0 --legacy-peer-deps
+          npm install @capacitor/assets@3 --save-dev --legacy-peer-deps
+
+      - name: Create Capacitor Config
+        run: |
+          cat <<EOF > capacitor.config.json
+          {
+            "appId": "com.anjum.pharmacy",
+            "appName": "Anjum Pharmacy",
+            "webDir": "www",
+            "bundledWebRuntime": false
+          }
+          EOF
+
+      - name: Add Android Platform
+        run: |
+          npx cap add android
+
+      - name: Add Camera Permission to AndroidManifest
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "android.permission.CAMERA" "$MANIFEST"; then
+            sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.CAMERA" \/>/' "$MANIFEST"
+          fi
+
+      - name: Set App Icon from images (1).png
+        run: |
+          if [ -f "images (1).png" ]; then
+            sudo apt-get update && sudo apt-get install -y imagemagick
+            mkdir -p assets
+            convert "images (1).png" -resize 1024x1024 -background white -gravity center -extent 1024x1024 PNG32:assets/icon-only.png
+            cp assets/icon-only.png assets/icon-foreground.png
+            npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --iconBackgroundColorDark '#ffffff'
+          else
+            echo "⚠️ لم يتم العثور على الصورة images (1).png في المجلد الرئيسي!"
+          fi
+
+      - name: Sync Capacitor Android
+        run: |
+          npx cap sync android
+
+      - name: Build Android APK (Gradle)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Anjum-Pharmacy-App
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  # 2️⃣ وظيفة نشر الموقع على GitHub Pages
+  deploy-pages:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v4
+
+      - name: Upload Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
