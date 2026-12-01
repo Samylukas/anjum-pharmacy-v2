@@ -41,11 +41,14 @@ jobs:
           cp index.html www/
           cp -r *.js www/ 2>/dev/null || true
           cp -r *.css www/ 2>/dev/null || true
+          cp -r *.png www/ 2>/dev/null || true
 
       - name: Install Dependencies & Capacitor
         run: |
           npm init -y
           npm install @capacitor/core@latest @capacitor/cli@latest @capacitor/android@latest @capacitor/barcode-scanner@latest @capacitor/filesystem@latest @capacitor/share@latest --legacy-peer-deps
+          npm install @capacitor/assets@latest --save-dev --legacy-peer-deps
+
       - name: Create Capacitor Config
         run: |
           cat <<EOF > capacitor.config.json
@@ -60,6 +63,18 @@ jobs:
       - name: Add Android Platform
         run: |
           npx cap add android
+
+      - name: Set App Icon from images (1).png
+        run: |
+          if [ -f "images (1).png" ]; then
+            sudo apt-get update && sudo apt-get install -y imagemagick
+            mkdir -p assets
+            convert "images (1).png" -resize 1024x1024 -background white -gravity center -extent 1024x1024 PNG32:assets/icon-only.png
+            cp assets/icon-only.png assets/icon-foreground.png
+            npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --iconBackgroundColorDark '#ffffff'
+          else
+            echo "⚠️ لم يتم العثور على الصورة images (1).png في المجلد الرئيسي!"
+          fi
 
       - name: Set Min SDK Version to 26
         run: |
