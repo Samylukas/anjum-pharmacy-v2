@@ -27,7 +27,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 22
 
       - name: Setup Java JDK
         uses: actions/setup-java@v4
@@ -43,11 +43,11 @@ jobs:
           cp -r *.css www/ 2>/dev/null || true
           cp -r *.png www/ 2>/dev/null || true
 
-      - name: Install Dependencies & Capacitor
+      - name: Install Dependencies & Capacitor (Stable v7)
         run: |
           npm init -y
-          npm install @capacitor/core@latest @capacitor/cli@latest @capacitor/android@latest @capacitor/barcode-scanner@latest @capacitor/filesystem@latest @capacitor/share@latest --legacy-peer-deps
-          npm install @capacitor/assets@latest --save-dev --legacy-peer-deps
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/filesystem@7 @capacitor/share@7 --legacy-peer-deps
+          npm install @capacitor/assets@3 --save-dev --legacy-peer-deps
 
       - name: Create Capacitor Config
         run: |
@@ -64,6 +64,14 @@ jobs:
         run: |
           npx cap add android
 
+      - name: Add Camera Permission to AndroidManifest
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "android.permission.CAMERA" "$MANIFEST"; then
+            sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>
+    <uses-permission android:name="android.permission.CAMERA" \/>/' "$MANIFEST"
+          fi
+
       - name: Set App Icon from images (1).png
         run: |
           if [ -f "images (1).png" ]; then
@@ -75,11 +83,6 @@ jobs:
           else
             echo "⚠️ لم يتم العثور على الصورة images (1).png في المجلد الرئيسي!"
           fi
-
-      - name: Set Min SDK Version to 26
-        run: |
-          sed -i 's/minSdkVersion = 22/minSdkVersion = 26/g' android/variables.gradle || true
-          sed -i 's/minSdkVersion = 24/minSdkVersion = 26/g' android/variables.gradle || true
 
       - name: Sync Capacitor Android
         run: |
