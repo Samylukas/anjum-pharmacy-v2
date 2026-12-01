@@ -97,58 +97,110 @@ async function downloadDirectPDF(elementId, titleText, isLandscape = false) {
     element.style.overflow = 'visible';
     if (tableWrapper) tableWrapper.style.overflow = 'visible';
     if (tableEl) tableEl.style.minWidth = '100%';
-
     element.classList.add('pdf-compact');
 
     toast('⏳ جاري تجهيز التقرير...', 'info');
-    await new Promise(r => setTimeout(r, 400));
-
-    const dynamicScale = element.scrollHeight > 4500 ? 1 : 1.5;
+    await new Promise(r => setTimeout(r, 300));
 
     const fileName = `${titleText.replace(/[^a-zA-Z0-9\u0600-\u06FF]/g, '_')}_${Date.now()}.pdf`;
-    const opt = {
-        margin: 0.25,
-        filename: fileName,
-        image: { type: 'jpeg', quality: 0.92 },
-        html2canvas: {
-            scale: dynamicScale,
-            useCORS: true,
-            scrollX: 0,
-            scrollY: 0,
-            backgroundColor: '#ffffff'
-        },
-        jsPDF: { unit: 'in', format: 'a4', orientation: isLandscape ? 'landscape' : 'portrait' },
-        pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.chart-page', '.total-row', '.report-summary-cards'] }
-    };
 
-    try {
+    // Helper to save/share final PDF blob or dataUri
+    async function deliverPdf(pdfInstance) {
         if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
             try {
-                let pdfDataUri = await html2pdf().set(opt).from(element).outputPdf('datauristring');
-                
+                const pdfDataUri = pdfInstance.output('datauristring');
                 if (!window.Capacitor.Plugins.Filesystem || !window.Capacitor.Plugins.Share) {
-                    toast('⚠️ أدوات الحفظ غير مفعلة، جاري التنزيل المباشر...', 'warn');
-                    const blob = await html2pdf().set(opt).from(element).outputPdf('blob');
+                    const blob = pdfInstance.output('blob');
                     const blobUrl = URL.createObjectURL(blob);
                     const a = document.createElement('a'); a.style.display = 'none'; a.href = blobUrl; a.download = fileName;
                     document.body.appendChild(a); a.click(); URL.revokeObjectURL(blobUrl); a.remove();
                     toast('✅ تم تنزيل الملف!', 'success');
                 } else {
-                    let cleanBase64 = pdfDataUri.replace(/^data:application\/[a-z]+;base64,/, "");
+                    const cleanBase64 = pdfDataUri.replace(/^data:application\/[a-z]+;base64,/, "");
                     const savedFile = await window.Capacitor.Plugins.Filesystem.writeFile({ path: fileName, data: cleanBase64, directory: 'CACHE' });
                     await window.Capacitor.Plugins.Share.share({ title: titleText, url: savedFile.uri, dialogTitle: 'حفظ أو مشاركة التقرير 📄' });
                     toast('✅ تم تجهيز التقرير للمشاركة!', 'success');
                 }
-            } catch (shareErr) { 
-                console.error('Mobile PDF Error:', shareErr); 
+            } catch (shareErr) {
+                console.error('Mobile PDF Error:', shareErr);
                 toast('❌ حدث خطأ في حفظ الملف على الموبايل', 'error');
             }
         } else {
-            const blob = await html2pdf().set(opt).from(element).outputPdf('blob');
-            const blobUrl = URL.createObjectURL(blob);
-            const a = document.createElement('a'); a.style.display = 'none'; a.href = blobUrl; a.download = opt.filename;
-            document.body.appendChild(a); a.click(); URL.revokeObjectURL(blobUrl); a.remove();
+            pdfInstance.save(fileName);
             toast('✅ تم التنزيل بنجاح!', 'success');
+        }
+    }
+
+    try {
+        const tbody = tableEl ? tableEl.querySelector('tbody') : null;
+        const visibleRows = tbody ? Array.from(tbody.querySelectorAll('tr')).filter(r => r.style.display !== 'none') : [];
+
+        // إذا كان الجدول طويلاً (أكثر من 25 صف)، نقسمه لدفعات حتى لا يتجاوز حد المتصفح ويخرج ورقاً أبيض
+        if (tableEl && visibleRows.length > 25) {
+            const rowsPerPage = isLandscape ? 22 : 28;
+            const tempContainer = document.createElement('div');
+            tempContainer.style.cssText = `position:fixed; left:-99999px; top:0; width:${isLandscape ? '1050px' : '780px'}; background:#fff; padding:10px; direction:rtl; z-index:-1;`;
+            tempContainer.className = 'pdf-compact';
+            document.body.appendChild(tempContainer);
+
+            const headerHtml = element.querySelector('.report-title-header') ? element.querySelector('.report-title-header').outerHTML : '';
+            const theadHtml = tableEl.querySelector('thead') ? tableEl.querySelector('thead').outerHTML : '';
+
+            // إنشاء كائن jsPDF عبر html2pdf
+            const pdf = await html2pdf().set({
+                margin: 0.2,
+                jsPDF: { unit: 'in', format: 'a4', orientation: isLandscape ? 'landscape' : 'portrait' }
+            }).from(document.createElement('div')).toPdf().get('pdf');
+
+            const pageWidth = pdf.internal.pageSize.getWidth();
+            const pageHeight = pdf.internal.pageSize.getHeight();
+            const margin = 0.25;
+            const usableW = pageWidth - margin * 2;
+            const usableH = pageHeight - margin * 2;
+
+            const totalChunks = Math.ceil(visibleRows.length / rowsPerPage);
+
+            for (let i = 0; i < totalChunks; i++) {
+                const chunkRows = visibleRows.slice(i * rowsPerPage, (i + 1) * rowsPerPage);
+                const rowsHtml = chunkRows.map(r => r.outerHTML).join('');
+
+                tempContainer.innerHTML = `
+                    ${i === 0 ? headerHtml : ''}
+                    <table style="width:100%; border-collapse:collapse; text-align:center;">
+                        ${theadHtml}
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                    <div style="text-align:center; font-size:10px; color:#777; margin-top:6px;">صفحة ${i + 1} من ${totalChunks}</div>
+                `;
+                tempContainer.querySelectorAll('.no-pdf').forEach(el => el.style.display = 'none');
+                tempContainer.querySelectorAll('.report-title-header').forEach(h => h.style.display = 'block');
+
+                const canvas = await html2canvas(tempContainer, { scale: 1.5, useCORS: true, backgroundColor: '#ffffff', logging: false });
+                const imgData = canvas.toDataURL('image/jpeg', 0.9);
+                let imgW = usableW;
+                let imgH = (canvas.height * imgW) / canvas.width;
+                if (imgH > usableH) {
+                    imgH = usableH;
+                    imgW = (canvas.width * imgH) / canvas.height;
+                }
+
+                if (i > 0) pdf.addPage();
+                pdf.addImage(imgData, 'JPEG', margin, margin, imgW, imgH);
+            }
+
+            tempContainer.remove();
+            await deliverPdf(pdf);
+        } else {
+            const opt = {
+                margin: 0.25,
+                filename: fileName,
+                image: { type: 'jpeg', quality: 0.95 },
+                html2canvas: { scale: 1.5, useCORS: true, scrollX: 0, scrollY: 0, backgroundColor: '#ffffff' },
+                jsPDF: { unit: 'in', format: 'a4', orientation: isLandscape ? 'landscape' : 'portrait' },
+                pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.chart-page', '.total-row', '.report-summary-cards'] }
+            };
+            const pdf = await html2pdf().set(opt).from(element).toPdf().get('pdf');
+            await deliverPdf(pdf);
         }
     } catch (err) {
         console.error('PDF Error:', err);
@@ -525,7 +577,7 @@ function showTab(tabId, evt) {
 
     const targetTab = document.getElementById(tabId); if (targetTab) targetTab.classList.add('active');
     
-    let btnEl = evt && evt.target ? evt.target : document.querySelector(`.tab-btn[onclick*="${tabId}"]`);
+    let btnEl = (evt instanceof HTMLElement) ? evt : (evt && evt.target ? evt.target : document.querySelector(`.tab-btn[onclick*="${tabId}"]`));
     if (btnEl) btnEl.classList.add('active');
 
     if (tabId === 'stockTab') { isLowStockModeActive = false; renderStockTable(); }
@@ -1303,7 +1355,7 @@ function searchInvoiceForReturn() {
     returnFoundInvoice = inv;
     let itemsStr = "";
     if (inv.items && Array.isArray(inv.items)) {
-        itemsStr = inv.items.map(i => `• ${i.name} (كمية: ${i.qty}) -${i.sellTotal.toFixed(2)} ج.م`).join("<br>");
+        itemsStr = inv.items.map(i => `• ${escapeHtml(i.name)} (كمية: ${i.qty}) - ${Number(i.sellTotal || 0).toFixed(2)} ج.م`).join("<br>");
     } else {
         itemsStr = inv.itemsText || "عنصر محفوظ";
     }
@@ -1865,6 +1917,13 @@ function generateReport() {
             });
         }
     }
+}
+
+function printSingleReceipt(invId) {
+    const inv = savedInvoices.find(i => i.id === invId);
+    if (!inv) { toast('❌ الفاتورة غير موجودة!', 'error'); return; }
+    loadInvoiceIntoForm(inv);
+    promptPrintCustomerReceipt();
 }
 
 function loadInvoiceToEdit(invId) {
