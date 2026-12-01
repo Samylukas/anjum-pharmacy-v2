@@ -137,7 +137,7 @@ async function downloadDirectPDF(elementId, titleText, isLandscape = false) {
 
         // إذا كان الجدول طويلاً (أكثر من 25 صف)، نقسمه لدفعات حتى لا يتجاوز حد المتصفح ويخرج ورقاً أبيض
         if (tableEl && visibleRows.length > 25) {
-            const rowsPerPage = isLandscape ? 26 : 46;
+            const rowsPerPage = isLandscape ? 28 : 50;
             const containerWidth = isLandscape ? 1050 : 760;
             const tempContainer = document.createElement('div');
             tempContainer.style.cssText = `position:fixed; left:-99999px; top:0; width:${containerWidth}px; background:#fff; padding:8px 12px; direction:rtl; z-index:-1; box-sizing:border-box;`;
@@ -167,8 +167,8 @@ async function downloadDirectPDF(elementId, titleText, isLandscape = false) {
                 tempContainer.innerHTML = `
                     <style>
                         .pdf-portrait-clean table { width: 100% !important; min-width: 100% !important; border-collapse: collapse !important; table-layout: auto !important; }
-                        .pdf-portrait-clean th { background: #f39c12 !important; color: #fff !important; font-size: 9.5px !important; padding: 4.5px 4px !important; text-align: center !important; vertical-align: middle !important; border: 1px solid #e0a800 !important; white-space: nowrap !important; }
-                        .pdf-portrait-clean td { font-size: 9px !important; padding: 2.5px 4px !important; text-align: center !important; vertical-align: middle !important; border: 1px solid #e5e7eb !important; line-height: 1.25 !important; }
+                        .pdf-portrait-clean th { background: #f39c12 !important; color: #fff !important; font-size: 9px !important; padding: 4px 4px !important; text-align: center !important; vertical-align: middle !important; border: 1px solid #e0a800 !important; white-space: nowrap !important; }
+                        .pdf-portrait-clean td { font-size: 8.5px !important; padding: 2px 4px !important; text-align: center !important; vertical-align: middle !important; border: 1px solid #e5e7eb !important; line-height: 1.2 !important; }
                         .pdf-portrait-clean tr:not(.total-row) td:nth-child(2) { text-align: right !important; }
                         .pdf-portrait-clean tr.total-row td { background: #eafaf1 !important; border-top: 2px solid #27ae60 !important; font-size: 10px !important; padding: 7px 6px !important; font-weight: 900 !important; }
                         .pdf-portrait-clean .report-title-header { margin: 0 0 8px 0 !important; padding-bottom: 5px !important; }
