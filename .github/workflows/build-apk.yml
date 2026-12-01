@@ -78,6 +78,7 @@ jobs:
             mkdir -p assets
             convert "images (1).png" -resize 1024x1024 -background white -gravity center -extent 1024x1024 PNG32:assets/icon-only.png
             cp assets/icon-only.png assets/icon-foreground.png
+            convert -size 1024x1024 xc:white PNG32:assets/icon-background.png
             npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --iconBackgroundColorDark '#ffffff'
           else
             echo "⚠️ لم يتم العثور على الصورة images (1).png في المجلد الرئيسي!"
