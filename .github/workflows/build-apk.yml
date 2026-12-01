@@ -46,7 +46,7 @@ jobs:
       - name: Install Dependencies & Capacitor (Stable v7)
         run: |
           npm init -y
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/filesystem@7 @capacitor/share@7 --legacy-peer-deps
+          npm install @capacitor/core@7.1.0 @capacitor/cli@7.1.0 @capacitor/android@7.1.0 @capacitor/filesystem@7.1.0 @capacitor/share@7.1.0 --legacy-peer-deps
           npm install @capacitor/assets@3 --save-dev --legacy-peer-deps
 
       - name: Create Capacitor Config
