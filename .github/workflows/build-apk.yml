@@ -27,7 +27,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Setup Java JDK
         uses: actions/setup-java@v4
@@ -85,7 +85,7 @@ jobs:
         run: |
           npx cap sync android
 
-      # 🔥 الخطوة السحرية لإصلاح خطأ سيرفرات Google/Kotlin وتثبيت النسخة المستقرة 🔥
+      # 🔥 إصلاح تعارض نسخ Kotlin 🔥
       - name: Fix Kotlin 2.2.0 Bug
         run: |
           cd android
