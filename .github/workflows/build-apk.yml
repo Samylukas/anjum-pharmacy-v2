@@ -46,7 +46,7 @@ jobs:
       - name: Install Dependencies & Capacitor (Stable v7)
         run: |
           npm init -y
-          npm install @capacitor/core@7.1.0 @capacitor/cli@7.1.0 @capacitor/android@7.1.0 @capacitor/filesystem@7.1.0 @capacitor/share@7.1.0 --legacy-peer-deps
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/filesystem@7 @capacitor/share@7 --legacy-peer-deps
           npm install @capacitor/assets@3 --save-dev --legacy-peer-deps
 
       - name: Create Capacitor Config
@@ -68,7 +68,8 @@ jobs:
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if ! grep -q "android.permission.CAMERA" "$MANIFEST"; then
-            sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.CAMERA" \/>/' "$MANIFEST"
+            sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>
+    <uses-permission android:name="android.permission.CAMERA" \/>/' "$MANIFEST"
           fi
 
       - name: Set App Icon from images (1).png
