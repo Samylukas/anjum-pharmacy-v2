@@ -169,7 +169,8 @@ async function downloadDirectPDF(elementId, titleText, isLandscape = false) {
                         .pdf-portrait-clean table { width: 100% !important; min-width: 100% !important; border-collapse: collapse !important; table-layout: auto !important; }
                         .pdf-portrait-clean th { background: #f39c12 !important; color: #fff !important; font-size: 10px !important; padding: 6px 4px !important; text-align: center !important; vertical-align: middle !important; border: 1px solid #e0a800 !important; white-space: nowrap !important; }
                         .pdf-portrait-clean td { font-size: 9.5px !important; padding: 4px 5px !important; text-align: center !important; vertical-align: middle !important; border: 1px solid #e5e7eb !important; line-height: 1.35 !important; }
-                        .pdf-portrait-clean td:nth-child(2) { text-align: right !important; }
+                        .pdf-portrait-clean tr:not(.total-row) td:nth-child(2) { text-align: right !important; }
+                        .pdf-portrait-clean tr.total-row td { background: #eafaf1 !important; border-top: 2px solid #27ae60 !important; font-size: 10px !important; padding: 7px 6px !important; font-weight: 900 !important; }
                         .pdf-portrait-clean .report-title-header { margin: 0 0 8px 0 !important; padding-bottom: 5px !important; }
                         .pdf-portrait-clean .report-title-header h2 { font-size: 1.25rem !important; }
                         .pdf-portrait-clean .report-title-header h3 { font-size: 0.95rem !important; }
@@ -1640,6 +1641,36 @@ function stockRowHtml(p, index, rowClass, statusSuffix) {
     </tr>`;
 }
 
+function buildStockSummaryRowHtml(list) {
+    let availableItemsCount = 0;
+    let totalUnits = 0;
+    let totalCommercialValue = 0;
+
+    list.forEach(p => {
+        const qty = parseInt(p.q) || 0;
+        const price = parseFloat(p.p) || 0;
+        if (qty > 0) {
+            availableItemsCount++;
+            totalUnits += qty;
+            totalCommercialValue += (qty * price);
+        }
+    });
+
+    return `
+        <tr class="total-row pdf-total-fix" style="background-color:#eafaf1; font-weight:900;">
+            <td colspan="3" style="text-align:right; color:#1e3c72; padding:10px; line-height:1.6;">
+                إجمالي الأصناف الموجودة بالمخزن: <span style="color:#27ae60;">${availableItemsCount} صنف متوفر</span> (إجمالي المسجل: ${list.length})<br>
+                إجمالي القطع الموجودة بالمخزن: <span style="color:#1e3c72;">${totalUnits} قطعة</span>
+            </td>
+            <td colspan="4" style="text-align:center; color:#27ae60; font-size:1.05rem; padding:10px;">
+                إجمالي السعر التجاري للمخزون:<br>
+                <span style="color:#c0392b; font-size:1.15rem;">${totalCommercialValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م</span>
+            </td>
+            <td class="no-pdf"></td>
+        </tr>
+    `;
+}
+
 function renderStockTable(filter = '') {
     const tbody = document.getElementById('stockTableBody'); if (!tbody) return;
     const thead = document.getElementById('stockTableHead');
@@ -1669,7 +1700,7 @@ function renderStockTable(filter = '') {
         }
         const rowStyle = p.q <= 3 ? 'low-stock-row' : expRowClass; const suffix = (p.q <= 3 ? ' ⚠️ (نواقص)' : '') + expStatusText;
         return stockRowHtml(p, index, rowStyle, suffix);
-    }).join('');
+    }).join('') + buildStockSummaryRowHtml(matched);
 }
 
 function filterStockTable(val) { renderStockTable(val); }
@@ -1725,7 +1756,7 @@ function filterNearExpiryOneMonth() {
         tbody.innerHTML = matched.map((p, index) => {
             const isExpired = ((new Date(p.expiry) - today) / 86400000) < 0;
             return stockRowHtml(p, index, isExpired ? 'exp-expired-row' : 'exp-warning-row', isExpired ? ' (🔴 منتهي)' : ' (⚠️ قريب جداً)');
-        }).join('');
+        }).join('') + buildStockSummaryRowHtml(matched);
     }
 }
 
