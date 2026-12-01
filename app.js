@@ -88,22 +88,35 @@ async function downloadDirectPDF(elementId, titleText, isLandscape = false) {
 
     document.querySelectorAll('.page-break-row').forEach(el => el.classList.remove('page-break-row'));
 
-    const originalWidth = element.style.width;
-    const originalMinWidth = element.style.minWidth;
-    element.style.width = '100%';
-    element.style.minWidth = isLandscape ? '1050px' : '800px';
+    const originalOverflow = element.style.overflow;
+    const tableWrapper = element.querySelector('.table-responsive');
+    const originalWrapperOverflow = tableWrapper ? tableWrapper.style.overflow : '';
+    const tableEl = element.querySelector('table');
+    const originalTableMinWidth = tableEl ? tableEl.style.minWidth : '';
+
+    element.style.overflow = 'visible';
+    if (tableWrapper) tableWrapper.style.overflow = 'visible';
+    if (tableEl) tableEl.style.minWidth = '100%';
 
     element.classList.add('pdf-compact');
 
     toast('⏳ جاري تجهيز التقرير...', 'info');
     await new Promise(r => setTimeout(r, 400));
 
+    const dynamicScale = element.scrollHeight > 4500 ? 1 : 1.5;
+
     const fileName = `${titleText.replace(/[^a-zA-Z0-9\u0600-\u06FF]/g, '_')}_${Date.now()}.pdf`;
     const opt = {
-        margin: 0.3,
+        margin: 0.25,
         filename: fileName,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+        image: { type: 'jpeg', quality: 0.92 },
+        html2canvas: {
+            scale: dynamicScale,
+            useCORS: true,
+            scrollX: 0,
+            scrollY: 0,
+            backgroundColor: '#ffffff'
+        },
         jsPDF: { unit: 'in', format: 'a4', orientation: isLandscape ? 'landscape' : 'portrait' },
         pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.chart-page', '.total-row', '.report-summary-cards'] }
     };
@@ -138,10 +151,12 @@ async function downloadDirectPDF(elementId, titleText, isLandscape = false) {
             toast('✅ تم التنزيل بنجاح!', 'success');
         }
     } catch (err) {
-        console.error('PDF Error:', err); window.print();
+        console.error('PDF Error:', err);
+        window.print();
     } finally {
-        element.style.width = originalWidth;
-        element.style.minWidth = originalMinWidth;
+        element.style.overflow = originalOverflow;
+        if (tableWrapper) tableWrapper.style.overflow = originalWrapperOverflow;
+        if (tableEl) tableEl.style.minWidth = originalTableMinWidth;
         element.classList.remove('pdf-compact');
         headers.forEach(h => h.style.display = 'none');
         noPdfElements.forEach(el => el.style.display = '');
