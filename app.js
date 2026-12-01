@@ -137,16 +137,16 @@ async function downloadDirectPDF(elementId, titleText, isLandscape = false) {
 
         // إذا كان الجدول طويلاً (أكثر من 25 صف)، نقسمه لدفعات حتى لا يتجاوز حد المتصفح ويخرج ورقاً أبيض
         if (tableEl && visibleRows.length > 25) {
-            const rowsPerPage = isLandscape ? 22 : 28;
+            const rowsPerPage = isLandscape ? 24 : 34;
+            const containerWidth = isLandscape ? 1050 : 760;
             const tempContainer = document.createElement('div');
-            tempContainer.style.cssText = `position:fixed; left:-99999px; top:0; width:${isLandscape ? '1050px' : '780px'}; background:#fff; padding:10px; direction:rtl; z-index:-1;`;
-            tempContainer.className = 'pdf-compact';
+            tempContainer.style.cssText = `position:fixed; left:-99999px; top:0; width:${containerWidth}px; background:#fff; padding:8px 12px; direction:rtl; z-index:-1; box-sizing:border-box;`;
+            tempContainer.className = 'pdf-compact pdf-portrait-clean';
             document.body.appendChild(tempContainer);
 
             const headerHtml = element.querySelector('.report-title-header') ? element.querySelector('.report-title-header').outerHTML : '';
             const theadHtml = tableEl.querySelector('thead') ? tableEl.querySelector('thead').outerHTML : '';
 
-            // إنشاء كائن jsPDF عبر html2pdf
             const pdf = await html2pdf().set({
                 margin: 0.2,
                 jsPDF: { unit: 'in', format: 'a4', orientation: isLandscape ? 'landscape' : 'portrait' }
@@ -165,27 +165,37 @@ async function downloadDirectPDF(elementId, titleText, isLandscape = false) {
                 const rowsHtml = chunkRows.map(r => r.outerHTML).join('');
 
                 tempContainer.innerHTML = `
+                    <style>
+                        .pdf-portrait-clean table { width: 100% !important; min-width: 100% !important; border-collapse: collapse !important; table-layout: auto !important; }
+                        .pdf-portrait-clean th { background: #f39c12 !important; color: #fff !important; font-size: 10px !important; padding: 6px 4px !important; text-align: center !important; vertical-align: middle !important; border: 1px solid #e0a800 !important; white-space: nowrap !important; }
+                        .pdf-portrait-clean td { font-size: 9.5px !important; padding: 4px 5px !important; text-align: center !important; vertical-align: middle !important; border: 1px solid #e5e7eb !important; line-height: 1.35 !important; }
+                        .pdf-portrait-clean td:nth-child(2) { text-align: right !important; }
+                        .pdf-portrait-clean .report-title-header { margin: 0 0 8px 0 !important; padding-bottom: 5px !important; }
+                        .pdf-portrait-clean .report-title-header h2 { font-size: 1.25rem !important; }
+                        .pdf-portrait-clean .report-title-header h3 { font-size: 0.95rem !important; }
+                    </style>
                     ${i === 0 ? headerHtml : ''}
-                    <table style="width:100%; border-collapse:collapse; text-align:center;">
+                    <table>
                         ${theadHtml}
                         <tbody>${rowsHtml}</tbody>
                     </table>
-                    <div style="text-align:center; font-size:10px; color:#777; margin-top:6px;">صفحة ${i + 1} من ${totalChunks}</div>
+                    <div style="text-align:center; font-size:9px; color:#666; margin-top:6px; font-weight:600;">صفحة ${i + 1} من ${totalChunks}</div>
                 `;
                 tempContainer.querySelectorAll('.no-pdf').forEach(el => el.style.display = 'none');
                 tempContainer.querySelectorAll('.report-title-header').forEach(h => h.style.display = 'block');
 
-                const canvas = await html2canvas(tempContainer, { scale: 1.5, useCORS: true, backgroundColor: '#ffffff', logging: false });
-                const imgData = canvas.toDataURL('image/jpeg', 0.9);
+                const canvas = await html2canvas(tempContainer, { scale: 1.8, useCORS: true, backgroundColor: '#ffffff', logging: false });
+                const imgData = canvas.toDataURL('image/jpeg', 0.92);
                 let imgW = usableW;
                 let imgH = (canvas.height * imgW) / canvas.width;
                 if (imgH > usableH) {
                     imgH = usableH;
                     imgW = (canvas.width * imgH) / canvas.height;
                 }
+                const xOffset = (pageWidth - imgW) / 2;
 
                 if (i > 0) pdf.addPage();
-                pdf.addImage(imgData, 'JPEG', margin, margin, imgW, imgH);
+                pdf.addImage(imgData, 'JPEG', xOffset, margin, imgW, imgH);
             }
 
             tempContainer.remove();
@@ -238,7 +248,7 @@ function printStockTable() {
         });
     }
     
-    downloadDirectPDF('stockPrintArea', 'Stock_Report', isFilteredLow ? false : true).finally(() => {
+    downloadDirectPDF('stockPrintArea', 'Stock_Report', false).finally(() => {
         if (isFilteredLow) {
             const allRows = document.querySelectorAll('#stockTableBody tr');
             allRows.forEach(row => row.style.display = '');
